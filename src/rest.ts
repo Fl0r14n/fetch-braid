@@ -31,9 +31,9 @@ export interface RequestOptions extends Omit<RequestInit, 'method' | 'body' | 'h
   responseType?: HttpResponseType
 }
 
-const buildQuery = (params: Record<string, any> = {}) => {
+const buildQuery = (params?: Record<string, any>) => {
   const encoded = new URLSearchParams()
-  Object.entries(params).forEach(([key, value]) => {
+  Object.entries(params ?? {}).forEach(([key, value]) => {
     if (Array.isArray(value)) {
       value.forEach(val => {
         if (typeof val !== 'undefined') encoded.append(key, String(val))
@@ -45,10 +45,15 @@ const buildQuery = (params: Record<string, any> = {}) => {
   return encoded.toString()
 }
 
+/** `{}` is the endpoint itself, `{ id }` a member of it. */
+type Target = { id?: number | string }
+
 /** The endpoint may carry a query of its own: the id goes before it, and the params after. */
-const buildUrl = (endpoint: string, id?: number | string, params?: Record<string, any>) => {
+const buildUrl = (endpoint: string, member: Target, params?: Record<string, any>) => {
+  // a missing id must never fall back to the endpoint: `delete(undefined)` would delete the collection
+  if ('id' in member && (member.id === undefined || member.id === null)) throw new TypeError(`no id was given for a member of ${endpoint}`)
   const [path = '', ...own] = endpoint.split('?')
-  const target = id === undefined ? path : `${path}/${id}`
+  const target = 'id' in member ? `${path}/${member.id}` : path
   const query = [own.join('?'), buildQuery(params)].filter(Boolean).join('&')
   return query ? `${target}${target.includes('?') ? '&' : '?'}${query}` : target
 }
@@ -60,6 +65,12 @@ const toHeaders = (given: NonNullable<RequestOptions['headers']>) => {
     if (value !== undefined && value !== null) headers.set(key, String(value))
   })
   return headers
+}
+
+/** A browser that cannot send a stream turns it into the text `[object ReadableStream]`, which gives it a content type. */
+const sendsStreams = () => {
+  const init: RequestInit & { duplex: 'half' } = { method: 'POST', body: new ReadableStream(), duplex: 'half' }
+  return !new Request('https://stream.invalid', init).headers.has('Content-Type')
 }
 
 const isRaw = (body: unknown) =>
@@ -94,13 +105,17 @@ const parseJson = (text: string, response: Response, url: string) => {
   }
 }
 
+/** `application/json` and `application/problem+json`, but not `application/x-ndjson`, which is many documents. */
+const JSON_TYPE = /\bjson\s*(;|$)/i
+
 const parseBody = async (response: Response, url: string, responseType?: HttpResponseType) => {
   if (response.status === 204) return undefined
   if (responseType === 'blob') return await response.blob()
   if (responseType === 'arraybuffer') return await response.arrayBuffer()
   const text = (await response.text()) || undefined
-  const isJson = responseType ? responseType === 'json' : !!response.headers.get('content-type')?.includes('json')
-  return text && isJson ? parseJson(text, response, url) : text
+  const isJson = responseType ? responseType === 'json' : JSON_TYPE.test(response.headers.get('content-type') ?? '')
+  if (!text || !isJson) return text
+  return text.trim() ? parseJson(text, response, url) : undefined
 }
 
 /**
@@ -255,19 +270,20 @@ export interface RestClient {
  */
 export const rest = (endpoint: string | (() => string), doFetch: Transport = fetch): RestClient => {
   const base = (typeof endpoint === 'function' && endpoint) || (() => endpoint as string)
-  const request = async <T>(method: string, id?: number | string, body?: unknown, options: RequestOptions = {}): Promise<T> => {
-    const { params, headers: given = {}, responseType, ...forwarded } = options
-    const headers = toHeaders(given)
+  const request = async <T>(method: string, member: Target, body?: unknown, options?: RequestOptions): Promise<T> => {
+    const { params, headers: given, responseType, ...forwarded } = options ?? {}
+    const headers = toHeaders(given ?? {})
     const init: RequestInit & { duplex?: 'half' } = { ...forwarded, method, headers }
     const built = buildBody(body)
     if (built) {
       init.body = built.body
       if (built.contentType && !headers.has('Content-Type')) headers.set('Content-Type', built.contentType)
       // fetch refuses a stream without it
-      if (body instanceof ReadableStream) init.duplex = 'half'
+      if (body instanceof ReadableStream && sendsStreams()) init.duplex = 'half'
+      else if (body instanceof ReadableStream) init.body = await new Response(body).blob()
     }
     // the url we built, not `response.url` — a redirect or a mocked Response would report a different one
-    const url = buildUrl(base(), id, params)
+    const url = buildUrl(base(), member, params)
     const response = await doFetch(url, init)
     if (!response.ok) throw await toError(response, url)
     if (method === 'HEAD') return undefined as T
@@ -275,14 +291,14 @@ export const rest = (endpoint: string | (() => string), doFetch: Transport = fet
   }
 
   return {
-    query: options => request('GET', undefined, undefined, options),
-    head: (id, options) => request('HEAD', id, undefined, options),
-    get: (id, options) => request('GET', id, undefined, options),
-    post: (body, options) => request('POST', undefined, body, options),
-    postAt: (id, body, options) => request('POST', id, body, options),
-    put: (id, body, options) => request('PUT', id, body, options),
-    patch: (id, body, options) => request('PATCH', id, body, options),
-    delete: (id, options) => request('DELETE', id, undefined, options),
+    query: options => request('GET', {}, undefined, options),
+    head: (id, options) => request('HEAD', { id }, undefined, options),
+    get: (id, options) => request('GET', { id }, undefined, options),
+    post: (body, options) => request('POST', {}, body, options),
+    postAt: (id, body, options) => request('POST', { id }, body, options),
+    put: (id, body, options) => request('PUT', { id }, body, options),
+    patch: (id, body, options) => request('PATCH', { id }, body, options),
+    delete: (id, options) => request('DELETE', { id }, undefined, options),
     toUrlForm,
     toFormData
   }

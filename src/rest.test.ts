@@ -223,6 +223,53 @@ describe('rest verbs', () => {
   })
 })
 
+describe('what untyped callers pass', () => {
+  it('refuses a missing id instead of reaching the whole collection', async () => {
+    const doFetch = mockFetch()
+    const client: any = rest('/base/products', doFetch)
+    for (const id of [undefined, null]) {
+      for (const call of [
+        client.get(id),
+        client.head(id),
+        client.delete(id),
+        client.put(id, {}),
+        client.patch(id, {}),
+        client.postAt(id, {})
+      ]) {
+        await expect(call).rejects.toBeInstanceOf(TypeError)
+      }
+    }
+    expect(doFetch).not.toHaveBeenCalled()
+  })
+
+  it('takes null for none', async () => {
+    const doFetch = mockFetch()
+    const client: any = rest('/base/x', doFetch)
+    await client.query(null)
+    await client.query({ params: null, headers: null })
+    expect([url(doFetch, 0), url(doFetch, 1)]).toEqual(['/base/x', '/base/x'])
+  })
+})
+
+describe('which responses are json', () => {
+  const read = (type: string, body: string) => rest('/x', async () => new Response(body, { headers: { 'content-type': type } })).query()
+
+  it('parses json and +json types', async () => {
+    for (const type of ['application/json', 'application/json; charset=utf-8', 'application/problem+json', 'Application/JSON']) {
+      expect(await read(type, '{"a":1}')).toEqual({ a: 1 })
+    }
+  })
+
+  it('leaves line-delimited json as text', async () => {
+    expect(await read('application/x-ndjson', '{"a":1}\n{"a":2}')).toBe('{"a":1}\n{"a":2}')
+    expect(await read('application/json-seq', '{"a":1}\n{"a":2}')).toBe('{"a":1}\n{"a":2}')
+  })
+
+  it('takes a blank json body for an empty one', async () => {
+    expect(await read('application/json', ' \n')).toBeUndefined()
+  })
+})
+
 describe('an endpoint with a query of its own', () => {
   const urlOf = async (endpoint: string, call: (client: ReturnType<typeof rest>) => Promise<unknown>) => {
     const doFetch = mockFetch()
@@ -262,6 +309,23 @@ describe('bodies over a real connection', () => {
 
   it('sends a stream as what it yields', async () => {
     expect((await echo(new Blob(['ab']).stream())).bytes).toEqual([97, 98])
+  })
+
+  it('buffers a stream where the platform would send its name', async () => {
+    const doFetch = mockFetch()
+    const { Request } = globalThis
+    globalThis.Request = class extends Request {
+      constructor(input: string, init: RequestInit) {
+        super(input, { ...init, body: String(init.body), headers: { 'content-type': 'text/plain;charset=UTF-8' } })
+      }
+    } as unknown as typeof Request
+    try {
+      await rest('/x', doFetch).post(new Blob(['ab']).stream())
+    } finally {
+      globalThis.Request = Request
+    }
+    expect(init(doFetch)).not.toHaveProperty('duplex')
+    expect(await (init(doFetch).body as Blob).text()).toBe('ab')
   })
 })
 

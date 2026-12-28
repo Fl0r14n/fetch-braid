@@ -85,7 +85,8 @@ await products.delete('123') // DELETE /products/123
 await products.head('123') // HEAD — resolves undefined, for the status alone
 ```
 
-`id` is any path suffix, so one client covers a subtree.
+`id` is any path suffix, so one client covers a subtree. An `undefined` or `null` one rejects with a `TypeError` and
+sends nothing, so a missing id never reaches the whole collection.
 
 Pass a **function** as the endpoint and it is read at call time — a client built once at startup still
 follows a base url that depends on the current locale, tenant or signed-in user:
@@ -111,6 +112,8 @@ Serialisation follows the value you pass:
 | `Blob` / `ArrayBuffer` / typed array / `ReadableStream` | as-is            | _none_                                             |
 | `string`                                                | as-is            | _none_ — set it yourself                           |
 
+A stream is buffered first in a browser that cannot send one.
+
 Two helpers ride along for endpoints that want a form rather than json:
 
 ```ts
@@ -123,7 +126,7 @@ await uploads.post(uploads.toFormData({ meta: { id: 5 }, file })) // → meta.id
 
 ### Responses
 
-The `content-type` decides by default — json is parsed, anything else is text, `204` resolves `undefined`.
+The `content-type` decides by default — json is parsed, anything else (`x-ndjson` too) is text, `204` resolves `undefined`.
 Override with `responseType`:
 
 ```ts
