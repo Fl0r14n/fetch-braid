@@ -8,7 +8,7 @@ const ok = body => new Response(body, { status: 200, headers: { 'content-type': 
 
 // the interceptor chain composes and can rewrite the request
 const api = createFetch(async (input, init) => ok(JSON.stringify({ url: String(input), sent: new Headers(init?.headers).get('x-smoke') })))
-api.use(next => (input, init) => next(input, api.withHeader(init, 'x-smoke', 'yes')))
+api.use(next => (input, init) => next(input, api.withHeader(input, init, 'x-smoke', 'yes')))
 
 const client = rest('https://example.test/products', api.fetch)
 const body = await client.get('123', { params: { fields: 'FULL' } })

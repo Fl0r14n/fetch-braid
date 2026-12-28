@@ -3,7 +3,7 @@
  * also carries `fetch.preconnect`, and a plain arrow function (every interceptor) cannot satisfy that. The real
  * `fetch` of any runtime still fits here.
  */
-export type Transport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+export type Transport = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
 /**
  * Wraps the next transport in the chain and returns the wrapper.
@@ -13,7 +13,7 @@ export type Transport = (input: RequestInfo | URL, init?: RequestInit) => Promis
  *
  * @example Add a header
  * ```ts
- * const auth: FetchInterceptor = next => (input, init) => next(input, client.withHeader(init, 'x-token', token))
+ * const auth: FetchInterceptor = next => (input, init) => next(input, client.withHeader(input, init, 'x-token', token))
  * ```
  * @example Retry once on 401
  * ```ts
@@ -83,21 +83,22 @@ export abstract class FetchClient {
    * client.use(next => (input, init) => (isApiRequest(client.toUrl(input)) && next(input, stamped(init))) || next(input, init))
    * ```
    */
-  toUrl!: (input: RequestInfo | URL) => string
+  toUrl!: (input: string | URL | Request) => string
 
   /**
    * A copy of `init` carrying one more header. Copies rather than mutates: the `init` an interceptor
    * receives belongs to the caller, and the same object may be reused across a retry.
    *
+   * @param input the request being sent — headers in `init` replace a `Request`'s own, so those are carried over
    * @param init the incoming `RequestInit`, or `undefined` when the caller passed none
    * @returns a new `RequestInit`; the original is untouched
    *
    * @example
    * ```ts
-   * client.use(next => (input, init) => next(input, client.withHeader(init, 'x-session', sessionId)))
+   * client.use(next => (input, init) => next(input, client.withHeader(input, init, 'x-session', sessionId)))
    * ```
    */
-  withHeader!: (init: RequestInit | undefined, name: string, value: string) => RequestInit
+  withHeader!: (input: string | URL | Request, init: RequestInit | undefined, name: string, value: string) => RequestInit
 }
 
 /**
@@ -110,7 +111,7 @@ export abstract class FetchClient {
  *
  * @returns the absolute or relative url as written by the caller — not normalised
  */
-export const toUrl = (input: RequestInfo | URL) =>
+export const toUrl = (input: string | URL | Request) =>
   (typeof input === 'string' && input) || (input instanceof URL && input.href) || (input as Request).url
 
 /**
@@ -119,11 +120,12 @@ export const toUrl = (input: RequestInfo | URL) =>
  *
  * Also reachable as {@link FetchClient.withHeader}; standalone for the same reason as {@link toUrl}.
  *
+ * @param input the request being sent — headers in `init` replace a `Request`'s own, so those are carried over
  * @param init the incoming `RequestInit`, or `undefined` when the caller passed none
  * @returns a new `RequestInit`; the original is untouched
  */
-export const withHeader = (init: RequestInit | undefined, name: string, value: string): RequestInit => {
-  const headers = new Headers(init?.headers)
+export const withHeader = (input: string | URL | Request, init: RequestInit | undefined, name: string, value: string): RequestInit => {
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
   headers.set(name, value)
   return { ...init, headers }
 }
@@ -137,7 +139,7 @@ export const withHeader = (init: RequestInit | undefined, name: string, value: s
  * @example
  * ```ts
  * const client = createFetch()
- * client.use(next => (input, init) => next(input, client.withHeader(init, 'x-site', siteId)))
+ * client.use(next => (input, init) => next(input, client.withHeader(input, init, 'x-site', siteId)))
  * await client.fetch('/api/v2/products/123')
  * ```
  */

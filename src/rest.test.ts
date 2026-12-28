@@ -137,12 +137,29 @@ describe('rest verbs', () => {
     expect(init(doFetch).credentials).toBe('include')
   })
 
-  it('does not forward unknown options as RequestInit fields', async () => {
+  it('forwards every RequestInit field, not a chosen few', async () => {
+    const doFetch = mockFetch()
+    const { signal } = new AbortController()
+    await rest('/base/x', doFetch).query({ referrerPolicy: 'no-referrer', priority: 'high', signal })
+    expect(init(doFetch)).toMatchObject({ method: 'GET', referrerPolicy: 'no-referrer', priority: 'high', signal })
+  })
+
+  it('refuses an option that is not one', () => {
+    const client = rest('/base/x', mockFetch())
+    // @ts-expect-error a typo is a compile error
+    const typo = () => client.query({ parms: { page: 1 } })
+    // @ts-expect-error the method is the verb's
+    const method = () => client.query({ method: 'POST' })
+    // @ts-expect-error not a response type
+    const responseType = () => client.query({ responseType: 'jsn' })
+    expect([typo, method, responseType]).toHaveLength(3)
+  })
+
+  it('keeps its own options out of the init', async () => {
     const doFetch = mockFetch()
     const client = rest('/base/x', doFetch)
-    await client.query({ responseType: 'json', notAnInitField: 'x' })
-    expect((init(doFetch) as any).notAnInitField).toBeUndefined()
-    expect((init(doFetch) as any).responseType).toBeUndefined()
+    await client.query({ responseType: 'json', params: { a: 1 } })
+    expect(Object.keys(init(doFetch)).sort()).toEqual(['headers', 'method'])
   })
 
   it('returns undefined on 204', async () => {
@@ -169,10 +186,68 @@ describe('rest verbs', () => {
     expect(await client.get('a1', { responseType: 'arraybuffer' })).toBeInstanceOf(ArrayBuffer)
   })
 
-  it('resolves undefined rather than throwing when a 200 json body is malformed', async () => {
-    const doFetch = mockFetch(() => new Response('not json', { status: 200, headers: { 'content-type': 'application/json' } }))
-    const client = rest('/base/x', doFetch)
+  it('parses json when told to, whatever the content type says', async () => {
+    const client = rest('/base/x', async () => new Response('{"a":1}', { headers: { 'content-type': 'text/plain' } }))
+    expect(await client.query<{ a: number }>({ responseType: 'json' })).toEqual({ a: 1 })
+    expect(await client.query<string>()).toBe('{"a":1}')
+  })
+
+  it('resolves undefined for an empty json body', async () => {
+    const client = rest('/base/x', async () => new Response('', { headers: { 'content-type': 'application/json' } }))
     expect(await client.query()).toBeUndefined()
+  })
+
+  it('rejects with a RestError when a 200 json body is malformed', async () => {
+    const doFetch = mockFetch(() => new Response('not json', { status: 200, headers: { 'content-type': 'application/json' } }))
+    const e: any = await rest('/base/x', doFetch)
+      .query()
+      .catch((err: any) => err)
+    expect(e).toBeInstanceOf(RestError)
+    expect(e).toMatchObject({ status: 200, url: '/base/x', body: 'not json' })
+    expect(e.cause).toBeInstanceOf(SyntaxError)
+    expect(e.message).toContain(e.cause.message)
+  })
+})
+
+describe('an endpoint with a query of its own', () => {
+  const urlOf = async (endpoint: string, call: (client: ReturnType<typeof rest>) => Promise<unknown>) => {
+    const doFetch = mockFetch()
+    await call(rest(endpoint, doFetch))
+    return url(doFetch)
+  }
+
+  it('joins params onto it', async () => {
+    expect(await urlOf('/x?tenant=1', c => c.query({ params: { a: 1 } }))).toBe('/x?tenant=1&a=1')
+    expect(await urlOf('/x?tenant=1', c => c.query())).toBe('/x?tenant=1')
+  })
+
+  it('puts the id before it', async () => {
+    expect(await urlOf('/x?tenant=1', c => c.get('123'))).toBe('/x/123?tenant=1')
+    expect(await urlOf('/x?tenant=1', c => c.get(0, { params: { a: 1 } }))).toBe('/x/0?tenant=1&a=1')
+  })
+
+  it('joins onto a query in the id', async () => {
+    expect(await urlOf('/x', c => c.get('123?full=1', { params: { a: 1 } }))).toBe('/x/123?full=1&a=1')
+  })
+})
+
+describe('bodies over a real connection', () => {
+  const echo = async (body: unknown) => {
+    using server = Bun.serve({
+      port: 0,
+      fetch: async request =>
+        Response.json({ type: request.headers.get('content-type'), bytes: [...new Uint8Array(await request.arrayBuffer())] })
+    })
+    return await rest(server.url.href).post<{ type: string | null; bytes: number[] }>(body)
+  }
+
+  it('sends a typed array as its bytes', async () => {
+    expect(await echo(new Uint8Array([1, 2]))).toEqual({ type: null, bytes: [1, 2] })
+    expect(await echo(new DataView(new ArrayBuffer(2)))).toEqual({ type: null, bytes: [0, 0] })
+  })
+
+  it('sends a stream as what it yields', async () => {
+    expect((await echo(new Blob(['ab']).stream())).bytes).toEqual([97, 98])
   })
 })
 
@@ -229,12 +304,13 @@ describe('error mapping', () => {
 })
 
 describe('form helpers', () => {
-  it('toUrlForm drops falsy values', () => {
+  it('toUrlForm drops absent values and keeps 0 and false', () => {
     const client = rest('/x', mockFetch())
-    const form = client.toUrlForm({ a: '1', b: '', c: '3' })
+    const form = client.toUrlForm({ a: '1', b: '', c: '3', d: null, e: undefined, page: 0, on: false })
     expect(form.get('a')).toBe('1')
     expect(form.has('b')).toBe(false)
     expect(form.get('c')).toBe('3')
+    expect(form.toString()).toBe('a=1&c=3&page=0&on=false')
   })
 
   it('toFormData flattens nested objects and keeps files whole', () => {

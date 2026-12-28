@@ -25,6 +25,10 @@ describe('flatten', () => {
     expect(flatten({ tags: ['a', 'b'] })).toEqual({ 'tags[0]': 'a', 'tags[1]': 'b' })
   })
 
+  it('descends into arrays inside arrays', () => {
+    expect(flatten({ grid: [[1, { a: 2 }], [[3]]] })).toEqual({ 'grid[0][0]': 1, 'grid[0][1].a': 2, 'grid[1][0][0]': 3 })
+  })
+
   it('preserves excluded types as-is instead of descending into them', () => {
     const file = new File(['x'], 'x.txt')
     const out = flatten({ upload: file }, [File])

@@ -3,7 +3,7 @@
 [![ci](https://github.com/Fl0r14n/fetch-braid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Fl0r14n/fetch-braid/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/fetch-braid?label=fetch-braid)](https://www.npmjs.com/package/fetch-braid)
 
-A `fetch` interceptor chain and a small REST client, in ~250 lines with no dependencies.
+A `fetch` interceptor chain and a small REST client, in ~200 lines with no dependencies.
 
 - **`createFetch`** braids middleware around a transport — add headers, retry, count in-flight requests.
 - **`rest`** binds one endpoint to a set of verbs, serialises the body, parses the response, throws on non-2xx.
@@ -22,7 +22,7 @@ Every interceptor is a strand wrapped around the transport:
 import { createFetch } from 'fetch-braid'
 
 const api = createFetch() // or createFetch(someOtherFetch)
-api.use(next => (input, init) => next(input, api.withHeader(init, 'authorization', token)))
+api.use(next => (input, init) => next(input, api.withHeader(input, init, 'authorization', token)))
 
 await api.fetch('/api/products/123')
 ```
@@ -43,8 +43,9 @@ api.use(next => async (input, init) => {
 
 Two helpers hang off the client so an interceptor needs no second import:
 
-- **`api.withHeader(init, name, value)`** returns a **copy** with one more header. Never mutate the `init`
-  you were handed — it belongs to the caller and is reused across a retry.
+- **`api.withHeader(input, init, name, value)`** returns a **copy** of `init` with one more header, keeping those a
+  `Request` came with. Never mutate the `init` you were handed — it belongs to the caller and is reused across a
+  retry.
 - **`api.toUrl(input)`** gets the url whichever of the three forms it arrived in. A `Request` stringifies to
   `'[object Request]'`, so you cannot template it.
 
@@ -93,26 +94,31 @@ follows a base url that depends on the current locale, tenant or signed-in user:
 const orders = rest(() => `${config.baseUrl}/${locale}/users/${userId}/orders`, api.fetch)
 ```
 
+An endpoint may carry a query of its own: `rest('/products?tenant=1')` gets `'123'` from `/products/123?tenant=1`.
+
+Besides `params`, `headers` and `responseType`, a call takes any `RequestInit` field — `signal`, `credentials`,
+`priority` — and hands it to the transport.
+
 ### Bodies
 
 Serialisation follows the value you pass:
 
-| Value                  | Sent as          | `Content-Type`                                     |
-| ---------------------- | ---------------- | -------------------------------------------------- |
-| object / array         | `JSON.stringify` | `application/json`                                 |
-| `URLSearchParams`      | `toString()`     | `application/x-www-form-urlencoded`                |
-| `FormData`             | as-is            | _none_ — the transport adds the multipart boundary |
-| `Blob` / `ArrayBuffer` | as-is            | _none_                                             |
-| `string`               | as-is            | _none_ — set it yourself                           |
+| Value                                                   | Sent as          | `Content-Type`                                     |
+| ------------------------------------------------------- | ---------------- | -------------------------------------------------- |
+| object / array                                          | `JSON.stringify` | `application/json`                                 |
+| `URLSearchParams`                                       | `toString()`     | `application/x-www-form-urlencoded`                |
+| `FormData`                                              | as-is            | _none_ — the transport adds the multipart boundary |
+| `Blob` / `ArrayBuffer` / typed array / `ReadableStream` | as-is            | _none_                                             |
+| `string`                                                | as-is            | _none_ — set it yourself                           |
 
 Two helpers ride along for endpoints that want a form rather than json:
 
 ```ts
-await groups.postAt(`${id}/members`, groups.toUrlForm({ userId })) // falsy values dropped
+await groups.postAt(`${id}/members`, groups.toUrlForm({ userId })) // null, undefined and '' dropped
 await uploads.post(uploads.toFormData({ meta: { id: 5 }, file })) // → meta.id=5, file kept whole
 ```
 
-`toFormData` flattens nested objects to dotted keys and array items to `list[0].id`. `File`, `Blob` and
+`toFormData` flattens nested objects to dotted keys and array items to `list[0].id`, however deep. `File`, `Blob` and
 `Date` survive whole, `Date` as an ISO string.
 
 ### Responses
@@ -125,7 +131,8 @@ await files.get('a1', { responseType: 'blob' }) // Blob
 await feed.get('a1', { responseType: 'document' }) // the raw text, NOT a DOM
 ```
 
-`'document'` returns text because `DOMParser` is browser-only and this runs under SSR too.
+`'document'` returns text because `DOMParser` is browser-only and this runs under SSR too. An empty body resolves
+`undefined`.
 
 ### Errors
 
@@ -146,23 +153,26 @@ try {
 `e.body` is parsed json, or raw text, or `undefined` when empty. `e.url` is the url _this client built_,
 query string included — not `response.url`, which a redirect would have rewritten.
 
+A 2xx whose json does not parse rejects with one too, its `status` still the 2xx: `e.body` is the raw text and
+`e.cause` the parse error.
+
 ## API
 
-| Export                                                                                | What                                                         |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `createFetch(base?)`                                                                  | a `FetchClient` over a transport; defaults to global `fetch` |
-| `rest(endpoint, doFetch?)`                                                            | a `RestClient` bound to one endpoint                         |
-| `RestError`                                                                           | thrown on non-2xx; `status`, `statusText`, `url`, `body`     |
-| `toUrl`, `withHeader`                                                                 | the interceptor helpers, standalone as well as on the client |
-| `toUrlForm`, `toFormData`                                                             | the body helpers, standalone as well as on the client        |
-| `flatten`, `isObject`                                                                 | object helpers, exported because `toFormData` needs them     |
-| `FetchClient`, `FetchInterceptor`, `RestClient`, `RequestOptions`, `HttpResponseType` | types                                                        |
+| Export                                                                                | What                                                                    |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `createFetch(base?)`                                                                  | a `FetchClient` over a transport; defaults to global `fetch`            |
+| `rest(endpoint, doFetch?)`                                                            | a `RestClient` bound to one endpoint                                    |
+| `RestError`                                                                           | thrown on non-2xx or broken json; `status`, `statusText`, `url`, `body` |
+| `toUrl`, `withHeader`                                                                 | the interceptor helpers, standalone as well as on the client            |
+| `toUrlForm`, `toFormData`                                                             | the body helpers, standalone as well as on the client                   |
+| `flatten`, `isObject`                                                                 | object helpers, exported because `toFormData` needs them                |
+| `FetchClient`, `FetchInterceptor`, `RestClient`, `RequestOptions`, `HttpResponseType` | types                                                                   |
 
 ## Requirements
 
-`fetch`, `Response`, `Headers`, `FormData`, `File`, `Blob` and `URLSearchParams` as globals — Node 22.12+, Bun,
-Deno, or any current browser. Nothing is imported from `node:*`. ESM only, which `require()`
-loads too on those Nodes.
+`fetch`, `Request`, `Response`, `Headers`, `FormData`, `File`, `Blob`, `ReadableStream` and `URLSearchParams` as
+globals — Node 22.12+, Bun, Deno, or any current browser. Nothing is imported from `node:*`. ESM only, which
+`require()` loads too on those Nodes.
 
 ## Development
 

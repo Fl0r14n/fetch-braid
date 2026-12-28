@@ -18,7 +18,7 @@ describe('createFetch', () => {
     const api = createFetch(transport)
     // a consumer captures the transport at setup; another registers later
     const captured = api.fetch
-    api.use(next => (input, init) => next(input, withHeader(init, 'x-late', '1')))
+    api.use(next => (input, init) => next(input, withHeader(input, init, 'x-late', '1')))
     await captured('/x')
     expect(headerOf(transport, 'x-late')).toBe('1')
   })
@@ -102,7 +102,7 @@ describe('helpers', () => {
   it('are carried on the client, so an interceptor needs no second import', async () => {
     const transport = base()
     const api = createFetch(transport)
-    api.use(next => (input, init) => next(api.toUrl(input), api.withHeader(init, 'x-from-client', '1')))
+    api.use(next => (input, init) => next(api.toUrl(input), api.withHeader(input, init, 'x-from-client', '1')))
     await api.fetch(new Request('https://h/x'))
     expect((transport as any).mock.calls[0][0]).toBe('https://h/x')
     expect(headerOf(transport, 'x-from-client')).toBe('1')
@@ -116,15 +116,35 @@ describe('helpers', () => {
 
   it('withHeader copies the init instead of mutating it', () => {
     const init: RequestInit = { method: 'POST', headers: { a: '1' } }
-    const next = withHeader(init, 'b', '2')
+    const next = withHeader('/x', init, 'b', '2')
     expect(next.method).toBe('POST')
     expect(new Headers(next.headers).get('a')).toBe('1')
     expect(new Headers(next.headers).get('b')).toBe('2')
     expect(new Headers(init.headers).has('b')).toBe(false)
   })
 
+  it('withHeader keeps the headers a Request carries', async () => {
+    const seen: Headers[] = []
+    const api = createFetch(async (input, init) => {
+      seen.push(new Request(input, init).headers)
+      return ok()
+    })
+    api.use(next => (input, init) => next(input, api.withHeader(input, init, 'x-outer', '1')))
+    api.use(next => (input, init) => next(input, api.withHeader(input, init, 'x-inner', '2')))
+    await api.fetch(new Request('https://h/x', { headers: { authorization: 'secret' } }))
+    expect(Object.fromEntries(seen[0] ?? [])).toEqual({ authorization: 'secret', 'x-outer': '1', 'x-inner': '2' })
+  })
+
+  it('withHeader takes the headers in init over those of a Request, as fetch does', () => {
+    const request = new Request('https://h/x', { headers: { a: 'request' } })
+    expect(Object.fromEntries(new Headers(withHeader(request, { headers: { b: 'init' } }, 'c', '1').headers))).toEqual({
+      b: 'init',
+      c: '1'
+    })
+  })
+
   it('withHeader overwrites a header of the same name', () => {
-    const next = withHeader({ headers: { authorization: 'old' } }, 'authorization', 'new')
+    const next = withHeader('/x', { headers: { authorization: 'old' } }, 'authorization', 'new')
     expect(new Headers(next.headers).get('authorization')).toBe('new')
   })
 

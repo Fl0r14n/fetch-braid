@@ -13,8 +13,7 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
-    "typescript/no-base-to-string": "off",
-    "typescript/no-redundant-type-constituents": "off"
+    "typescript/no-base-to-string": "off"
   },
   "overrides": [{ "files": ["**/*.test.ts"], "rules": { "typescript/no-misused-promises": "off" } }]
 }
