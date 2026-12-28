@@ -1,0 +1,16 @@
+[install]
+exact = false
+
+[test]
+root = "src"
+
+[fmt]
+printWidth = 140
+semi = false
+singleQuote = true
+trailingComma = "none"
+arrowParens = "avoid"
+bracketSameLine = true
+
+[fmt.sortImports]
+newlinesBetween = false

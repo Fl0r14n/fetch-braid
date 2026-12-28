@@ -1,8 +1,8 @@
 /** True for plain objects only — arrays and `null` are not objects for merge/flatten purposes. */
-export const isObject = (item: any): boolean => !!item && typeof item === 'object' && !Array.isArray(item)
+export const isObject = (item: any) => !!item && typeof item === 'object' && !Array.isArray(item)
 
 const flattenInto = (obj: Record<string, any>, exclude: any[], prefix: string, result: Record<string, any>): Record<string, any> => {
-  const isExcludedType = (value: any): boolean => exclude.some(type => value instanceof type)
+  const isExcludedType = (value: any) => exclude.some(type => value instanceof type)
   for (const key in obj) {
     const value = obj[key]
     const fullKey = prefix ? `${prefix}.${key}` : key
@@ -43,4 +43,4 @@ const flattenInto = (obj: Record<string, any>, exclude: any[], prefix: string, r
  * flatten({ upload: file }, [File])                   // { upload: file }
  * ```
  */
-export const flatten = (obj: Record<string, any>, exclude: any[] = []): Record<string, any> => flattenInto(obj, exclude, '', {})
+export const flatten = (obj: Record<string, any>, exclude: any[] = []) => flattenInto(obj, exclude, '', {})

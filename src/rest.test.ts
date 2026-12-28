@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-import { RestError, rest, toFormData, toUrlForm } from './rest'
+import { describe, expect, it, mock } from 'bun:test'
+import { rest, RestError, toFormData, toUrlForm } from './rest'
 
 const json = (data: any, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
 
-const mockFetch = (respond: () => Response = () => json('ok')) => vi.fn(async () => respond()) as unknown as typeof fetch
+const mockFetch = (respond: () => Response = () => json('ok')) => mock(async () => respond()) as unknown as typeof fetch
 
 // urls/bodies are what matter; the init arg carries method, body and headers
 const url = (fn: any, call = 0) => fn.mock.calls[call][0] as string
@@ -220,7 +220,7 @@ describe('error mapping', () => {
   })
 
   it('a transport failure is not a RestError — the server never answered', async () => {
-    const doFetch = vi.fn(async () => {
+    const doFetch = mock(async () => {
       throw new TypeError('network')
     }) as unknown as typeof fetch
     const client = rest('/base/carts', doFetch)

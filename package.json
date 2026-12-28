@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "description": "Fetch interceptor chain + tiny REST client. Zero deps, framework-agnostic, SSR-safe.",
   "license": "MIT",
-  "author": "Florian Chi\u0219",
+  "author": "Florian Chiș",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Fl0r14n/fetch-braid.git"
@@ -43,27 +43,24 @@
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
   "engines": {
+    "bun": ">=1.5.0",
     "node": ">=22"
   },
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "type-check": "tsc --noEmit && tsc --noEmit -p tsconfig.bun.json",
-    "lint": "biome check --write .",
-    "format": "biome format --write .",
+    "test": "bun test --parallel",
+    "typecheck": "bun check && bun check -p tsconfig.dom.json",
+    "lint": "bun lint --no-script",
+    "format": "bun fmt",
     "smoke": "node scripts/smoke.mjs && node scripts/smoke.cjs",
-    "check": "bun run lint && bun run type-check && bun run test",
+    "verify": "./scripts/verify.sh",
     "prepublishOnly": "bun run build"
   },
   "devDependencies": {
-    "@arethetypeswrong/core": "^0.18.2",
-    "@biomejs/biome": "^2.5.8",
-    "@types/bun": "^1.4.4",
-    "@types/node": "^26.1.2",
-    "publint": "^0.3.14",
-    "tsdown": "^0.22.14",
-    "typescript": "^7",
-    "vitest": "^4.1.10"
+    "@arethetypeswrong/core": "^0.18.5",
+    "@types/bun": "^1.5.0",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.13",
+    "typescript": "^7.1.2"
   }
 }

@@ -1,4 +1,4 @@
-// Typechecked against Bun's globals (tsconfig.bun.json), where `typeof fetch` also carries fetch.preconnect:
+// Typechecked against Bun's globals, where `typeof fetch` also carries fetch.preconnect:
 // interceptors written as plain arrow functions, the way the README shows them, must still be accepted
 import { createFetch, rest } from '../src'
 
@@ -9,5 +9,5 @@ api.use(next => async (input, init) => {
   return (response.status === 401 && next(input, init)) || response
 })
 
-export const client: ReturnType<typeof rest> = rest('https://example.test/api', api.fetch)
-export const overBunFetch: ReturnType<typeof createFetch> = createFetch(fetch)
+export const client = rest('https://example.test/api', api.fetch)
+export const overBunFetch = createFetch(fetch)

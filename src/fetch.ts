@@ -110,7 +110,7 @@ export abstract class FetchClient {
  *
  * @returns the absolute or relative url as written by the caller — not normalised
  */
-export const toUrl = (input: RequestInfo | URL): string =>
+export const toUrl = (input: RequestInfo | URL) =>
   (typeof input === 'string' && input) || (input instanceof URL && input.href) || (input as Request).url
 
 /**

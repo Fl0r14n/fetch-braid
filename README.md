@@ -1,5 +1,8 @@
 # fetch-braid
 
+[![ci](https://github.com/Fl0r14n/fetch-braid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Fl0r14n/fetch-braid/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/fetch-braid?label=fetch-braid)](https://www.npmjs.com/package/fetch-braid)
+
 A `fetch` interceptor chain and a small REST client, in ~250 lines with no dependencies.
 
 - **`createFetch`** braids middleware around a transport — add headers, retry, count in-flight requests.
@@ -94,13 +97,13 @@ const orders = rest(() => `${config.baseUrl}/${locale}/users/${userId}/orders`, 
 
 Serialisation follows the value you pass:
 
-| Value | Sent as | `Content-Type` |
-| --- | --- | --- |
-| object / array | `JSON.stringify` | `application/json` |
-| `URLSearchParams` | `toString()` | `application/x-www-form-urlencoded` |
-| `FormData` | as-is | *none* — the transport adds the multipart boundary |
-| `Blob` / `ArrayBuffer` | as-is | *none* |
-| `string` | as-is | *none* — set it yourself |
+| Value                  | Sent as          | `Content-Type`                                     |
+| ---------------------- | ---------------- | -------------------------------------------------- |
+| object / array         | `JSON.stringify` | `application/json`                                 |
+| `URLSearchParams`      | `toString()`     | `application/x-www-form-urlencoded`                |
+| `FormData`             | as-is            | _none_ — the transport adds the multipart boundary |
+| `Blob` / `ArrayBuffer` | as-is            | _none_                                             |
+| `string`               | as-is            | _none_ — set it yourself                           |
 
 Two helpers ride along for endpoints that want a form rather than json:
 
@@ -140,20 +143,20 @@ try {
 }
 ```
 
-`e.body` is parsed json, or raw text, or `undefined` when empty. `e.url` is the url *this client built*,
+`e.body` is parsed json, or raw text, or `undefined` when empty. `e.url` is the url _this client built_,
 query string included — not `response.url`, which a redirect would have rewritten.
 
 ## API
 
-| Export | What |
-| --- | --- |
-| `createFetch(base?)` | a `FetchClient` over a transport; defaults to global `fetch` |
-| `rest(endpoint, doFetch?)` | a `RestClient` bound to one endpoint |
-| `RestError` | thrown on non-2xx; `status`, `statusText`, `url`, `body` |
-| `toUrl`, `withHeader` | the interceptor helpers, standalone as well as on the client |
-| `toUrlForm`, `toFormData` | the body helpers, standalone as well as on the client |
-| `flatten`, `isObject` | object helpers, exported because `toFormData` needs them |
-| `FetchClient`, `FetchInterceptor`, `RestClient`, `RequestOptions`, `HttpResponseType` | types |
+| Export                                                                                | What                                                         |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `createFetch(base?)`                                                                  | a `FetchClient` over a transport; defaults to global `fetch` |
+| `rest(endpoint, doFetch?)`                                                            | a `RestClient` bound to one endpoint                         |
+| `RestError`                                                                           | thrown on non-2xx; `status`, `statusText`, `url`, `body`     |
+| `toUrl`, `withHeader`                                                                 | the interceptor helpers, standalone as well as on the client |
+| `toUrlForm`, `toFormData`                                                             | the body helpers, standalone as well as on the client        |
+| `flatten`, `isObject`                                                                 | object helpers, exported because `toFormData` needs them     |
+| `FetchClient`, `FetchInterceptor`, `RestClient`, `RequestOptions`, `HttpResponseType` | types                                                        |
 
 ## Requirements
 
@@ -164,10 +167,18 @@ Deno, or any current browser. Nothing is imported from `node:*`. ESM and CJS bot
 
 ```sh
 bun install
-bun run check   # lint + type-check + test
-bun run build   # tsdown → dist, validated by publint and attw
-bun run smoke   # import the built dist/ under plain node, esm and cjs
+bun run verify      # everything CI runs, in CI's order
+bun run test        # bun test
+bun run typecheck   # bun check, once with Bun's types and once with only the DOM's
+bun run lint        # bun lint with .oxlintrc.json
+bun run format      # bun fmt
+bun run build       # tsdown → dist, validated by publint and attw
+bun run smoke       # import the built dist/ under plain node, esm and cjs
 ```
+
+Needs Bun 1.5.0 or later, and a Node that tsdown runs on: 22.18+, 24.11+ or 26+.
+
+Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes, never in a public issue.
 
 ## Licence
 

@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, mock } from 'bun:test'
 import { createFetch, FetchClient, toUrl, withHeader } from './fetch'
 
 const ok = (body = 'ok') => new Response(body, { status: 200 })
-const base = () => vi.fn(async () => ok()) as unknown as typeof fetch
+const base = () => mock(async () => ok()) as unknown as typeof fetch
 const headerOf = (fn: any, name: string, call = 0) => new Headers(fn.mock.calls[call][1]?.headers).get(name)
 
 describe('createFetch', () => {
@@ -48,7 +48,7 @@ describe('createFetch', () => {
 
   it('lets an interceptor retry by calling next twice', async () => {
     let calls = 0
-    const transport = vi.fn(async () => {
+    const transport = mock(async () => {
       calls++
       return (calls === 1 && new Response('', { status: 401 })) || ok('retried')
     }) as unknown as typeof fetch
@@ -62,7 +62,7 @@ describe('createFetch', () => {
   })
 
   it('propagates a rejection through the chain', async () => {
-    const transport = vi.fn(async () => {
+    const transport = mock(async () => {
       throw new Error('offline')
     }) as unknown as typeof fetch
     const api = createFetch(transport)

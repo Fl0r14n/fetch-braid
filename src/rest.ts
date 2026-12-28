@@ -74,7 +74,6 @@ const parseBody = async (response: Response, responseType?: string) => {
       return await response.blob()
     case 'arraybuffer':
       return await response.arrayBuffer()
-    // 'document' stays text — DOM parsing is browser-only, so the caller owns it
     case 'text':
     case 'document':
       return (await response.text()) || undefined
@@ -104,19 +103,22 @@ const parseBody = async (response: Response, responseType?: string) => {
  * ```
  */
 export class RestError<T = any> extends Error {
-  constructor(
-    /** the http status the server answered with */
-    readonly status: number,
-    /** the reason phrase — often `''`, since http/2 drops them */
-    readonly statusText: string,
-    /** the url as this client built it, query string included */
-    readonly url: string,
-    /** parsed when the response was json, the raw text otherwise, `undefined` when the body was empty */
-    readonly body: T | undefined
-  ) {
-    // http/2 drops reason phrases, so statusText is often ''
+  /** the http status the server answered with */
+  readonly status: number
+  /** the reason phrase — often `''`, since http/2 drops them */
+  readonly statusText: string
+  /** the url as this client built it, query string included */
+  readonly url: string
+  /** parsed when the response was json, the raw text otherwise, `undefined` when the body was empty */
+  readonly body: T | undefined
+
+  constructor(status: number, statusText: string, url: string, body: T | undefined) {
     super(`${status}${(statusText && ` ${statusText}`) || ''} — ${url}`)
     this.name = 'RestError'
+    this.status = status
+    this.statusText = statusText
+    this.url = url
+    this.body = body
   }
 }
 
@@ -133,7 +135,7 @@ const toError = async (response: Response, url: string) => {
  * Also reachable as {@link RestClient.toUrlForm}; exported standalone because it is a pure function, and a
  * caller should not have to build a client to reach it.
  */
-export const toUrlForm = (body: Record<string, any>): URLSearchParams => {
+export const toUrlForm = (body: Record<string, any>) => {
   const params = new URLSearchParams()
   Object.keys(body).forEach(k => {
     if (body[k]) params.append(k, body[k])
@@ -147,7 +149,7 @@ export const toUrlForm = (body: Record<string, any>): URLSearchParams => {
  *
  * Also reachable as {@link RestClient.toFormData}; standalone for the same reason as {@link toUrlForm}.
  */
-export const toFormData = (body: Record<string, any>): FormData => {
+export const toFormData = (body: Record<string, any>) => {
   const formData = new FormData()
   const flattened = flatten(body, [File, Blob, Date])
   Object.entries(flattened).forEach(([key, value]) => {
@@ -234,7 +236,6 @@ export const rest = (endpoint: string | (() => string), doFetch: Transport = fet
   const request = async <T>(method: string, url: string, body?: unknown, options?: RequestOptions): Promise<T> => {
     const headers = new Headers()
     Object.entries(options?.headers || {}).forEach(([key, value]) => {
-      // an explicit `undefined` clears a default (multipart uploads drop Content-Type)
       if (value !== undefined && value !== null) headers.set(key, String(value))
     })
     const init: RequestInit = { method }
