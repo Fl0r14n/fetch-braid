@@ -1,6 +1,6 @@
 {
   "name": "fetch-braid",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Fetch interceptor chain + tiny REST client. Zero deps, framework-agnostic, SSR-safe.",
   "keywords": [
     "fetch",
