@@ -51,7 +51,6 @@ jobs:
           name: dist
           path: dist
       - run: node scripts/smoke.mjs
-      - run: node scripts/smoke.cjs
 
   # Fails a pull request that brings in a dependency with a known vulnerability.
   dependencies:

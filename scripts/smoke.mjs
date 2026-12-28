@@ -1,6 +1,7 @@
 // Exercises the BUILT package on a plain node, no bundler and no Bun in the way.
 // The unit tests cover behaviour; this only asks whether dist/ is importable and wired up.
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { createFetch, flatten, rest, RestError } from '../dist/index.js'
 
 const ok = body => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })
@@ -24,4 +25,7 @@ assert.equal(error.body, 'nope')
 
 assert.deepEqual(flatten({ a: { b: 1 } }), { 'a.b': 1 })
 
-console.log(`esm smoke ok on node ${process.version}`)
+// ESM only, but `require` must keep loading it: a top-level await anywhere in src would break that
+assert.equal(createRequire(import.meta.url)('../dist/index.js').rest, rest)
+
+console.log(`smoke ok on node ${process.version}`)
