@@ -173,7 +173,7 @@ bun run test        # bun test
 bun run typecheck   # bun check, once with Bun's types and once with only the DOM's
 bun run lint        # bun lint with .oxlintrc.json
 bun run format      # bun fmt
-bun run build       # bun build → dist, checked by publint and attw
+bun run build       # bun build → dist, checked by publint
 bun run smoke       # import the built dist/ under plain node, by import and by require
 ```
 

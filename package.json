@@ -2,14 +2,6 @@
   "name": "fetch-braid",
   "version": "0.3.0",
   "description": "Fetch interceptor chain + tiny REST client. Zero deps, framework-agnostic, SSR-safe.",
-  "license": "MIT",
-  "author": "Florian Chiș",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Fl0r14n/fetch-braid.git"
-  },
-  "homepage": "https://github.com/Fl0r14n/fetch-braid#readme",
-  "bugs": "https://github.com/Fl0r14n/fetch-braid/issues",
   "keywords": [
     "fetch",
     "rest",
@@ -21,12 +13,22 @@
     "typescript",
     "zero-dependency"
   ],
+  "license": "MIT",
+  "author": "Florian Chiș",
+  "homepage": "https://github.com/Fl0r14n/fetch-braid#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fl0r14n/fetch-braid.git"
+  },
+  "bugs": "https://github.com/Fl0r14n/fetch-braid/issues",
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
     "!dist/*.aot.ts"
   ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -34,14 +36,12 @@
     },
     "./package.json": "./package.json"
   },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "engines": {
     "bun": ">=1.5.0",
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build --dts --outdir=dist ./src/index.ts && publint && attw --pack . --profile esm-only",
+    "build": "rm -rf dist && bun build --dts --outdir=dist ./src/index.ts && publint",
     "test": "bun test --parallel",
     "typecheck": "bun check && bun check -p tsconfig.dom.json",
     "lint": "bun lint --no-script",
@@ -51,7 +51,6 @@
     "prepublishOnly": "bun run build"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.6",
     "@types/bun": "^1.5.0",
     "publint": "^0.3.25"
   }
