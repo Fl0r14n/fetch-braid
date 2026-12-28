@@ -160,8 +160,9 @@ query string included — not `response.url`, which a redirect would have rewrit
 
 ## Requirements
 
-`fetch`, `Response`, `Headers`, `FormData`, `File`, `Blob` and `URLSearchParams` as globals — Node 22+, Bun,
-Deno, or any current browser. Nothing is imported from `node:*`. ESM and CJS both shipped.
+`fetch`, `Response`, `Headers`, `FormData`, `File`, `Blob` and `URLSearchParams` as globals — Node 22.12+, Bun,
+Deno, or any current browser. Nothing is imported from `node:*`. ESM only, which `require()`
+loads too on those Nodes.
 
 ## Development
 
@@ -172,11 +173,11 @@ bun run test        # bun test
 bun run typecheck   # bun check, once with Bun's types and once with only the DOM's
 bun run lint        # bun lint with .oxlintrc.json
 bun run format      # bun fmt
-bun run build       # tsdown → dist, validated by publint and attw
-bun run smoke       # import the built dist/ under plain node, esm and cjs
+bun run build       # bun build → dist, checked by publint and attw
+bun run smoke       # import the built dist/ under plain node, by import and by require
 ```
 
-Needs Bun 1.5.0 or later, and a Node that tsdown runs on: 22.18+, 24.11+ or 26+.
+Needs Bun 1.5.0 or later, and Node 22.12 or later for the smoke test.
 
 Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes, never in a public issue.
 

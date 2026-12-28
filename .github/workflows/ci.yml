@@ -26,8 +26,7 @@ jobs:
       - run: bun lint --no-script
       - run: bun test --parallel
       - run: bun run build
-      # Built once, then smoke-tested on every supported Node below: tsdown itself needs a newer Node
-      # than the package does, so rebuilding per version would test the toolchain, not the package.
+      # Built once, then smoke-tested on every supported Node below.
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -41,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24, 26]
+        node: ['22.12', '24', '26'] # the first is the oldest `engines` claims
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

@@ -1,7 +1,7 @@
-// The CJS half of the smoke test: `require` must give the same working exports as `import`.
-// This is what catches a dual-package build where only one condition actually resolves.
+// The CommonJS half of the smoke test: the package is ESM only, and `require` of it must still work on every
+// Node `engines` claims. A top-level await anywhere in src would break that.
 const assert = require('node:assert/strict')
-const { createFetch, flatten, rest, RestError } = require('../dist/index.cjs')
+const { createFetch, flatten, rest, RestError } = require('../dist/index.js')
 
 const main = async () => {
   const api = createFetch(

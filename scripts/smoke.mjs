@@ -1,7 +1,7 @@
 // Exercises the BUILT package on a plain node, no bundler and no Bun in the way.
 // The unit tests cover behaviour; this only asks whether dist/ is importable and wired up.
 import assert from 'node:assert/strict'
-import { createFetch, flatten, rest, RestError } from '../dist/index.mjs'
+import { createFetch, flatten, rest, RestError } from '../dist/index.js'
 
 const ok = body => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })
 
