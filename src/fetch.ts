@@ -145,8 +145,7 @@ export const withHeader = (input: string | URL | Request, init: RequestInit | un
  */
 export const createFetch = (base: Transport = fetch): FetchClient => {
   const interceptors: FetchInterceptor[] = []
-  // composed per call rather than at registration: a consumer registers its interceptor during its own
-  // setup, which runs after other consumers have already captured `fetch`
+  // composed per call, not at registration: a consumer may capture `fetch` before another registers
   const doFetch: Transport = (input, init) =>
     interceptors.reduceRight<Transport>((next, interceptor) => interceptor(next), base)(input, init)
   return {

@@ -23,10 +23,10 @@ export interface RequestOptions extends Omit<RequestInit, 'method' | 'body' | 'h
    */
   params?: Record<string, any>
   /**
-   * Request headers. An explicit `undefined` value *removes* a header the transport would otherwise
+   * Request headers: an object, a `Headers` or a list of pairs. An explicit `undefined` value *removes* a header the transport would otherwise
    * add — that is how a multipart upload drops `Content-Type` so the boundary can be generated.
    */
-  headers?: Record<string, any>
+  headers?: Headers | [string, string][] | Record<string, any>
   /** how to read the response body; defaults to the `content-type` — see {@link HttpResponseType} */
   responseType?: HttpResponseType
 }
@@ -51,6 +51,15 @@ const buildUrl = (endpoint: string, id?: number | string, params?: Record<string
   const target = id === undefined ? path : `${path}/${id}`
   const query = [own.join('?'), buildQuery(params)].filter(Boolean).join('&')
   return query ? `${target}${target.includes('?') ? '&' : '?'}${query}` : target
+}
+
+const toHeaders = (given: NonNullable<RequestOptions['headers']>) => {
+  if (Symbol.iterator in given) return new Headers(given as Headers)
+  const headers = new Headers()
+  Object.entries(given).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) headers.set(key, String(value))
+  })
+  return headers
 }
 
 const isRaw = (body: unknown) =>
@@ -248,10 +257,7 @@ export const rest = (endpoint: string | (() => string), doFetch: Transport = fet
   const base = (typeof endpoint === 'function' && endpoint) || (() => endpoint as string)
   const request = async <T>(method: string, id?: number | string, body?: unknown, options: RequestOptions = {}): Promise<T> => {
     const { params, headers: given = {}, responseType, ...forwarded } = options
-    const headers = new Headers()
-    Object.entries(given).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) headers.set(key, String(value))
-    })
+    const headers = toHeaders(given)
     const init: RequestInit & { duplex?: 'half' } = { ...forwarded, method, headers }
     const built = buildBody(body)
     if (built) {

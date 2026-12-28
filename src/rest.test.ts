@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 import { describe, expect, it, mock } from 'bun:test'
 import { rest, RestError, toFormData, toUrlForm } from './rest'
 
@@ -128,6 +129,19 @@ describe('rest verbs', () => {
     const client = rest('/base/x', doFetch)
     await client.post({ a: 1 }, { headers: { 'X-Thing': undefined } })
     expect(new Headers(init(doFetch).headers).has('X-Thing')).toBe(false)
+  })
+
+  it('takes headers as an object, a Headers or pairs, and leaves the given one alone', async () => {
+    const doFetch = mockFetch()
+    const client = rest('/base/x', doFetch)
+    const given = new Headers({ 'x-a': '1' })
+    await client.post({}, { headers: given })
+    await client.post({}, { headers: [['x-a', '1']] })
+    await client.post({}, { headers: { 'x-a': 1 } })
+    for (const call of [0, 1, 2]) {
+      expect(Object.fromEntries(new Headers(init(doFetch, call).headers))).toEqual({ 'x-a': '1', 'content-type': 'application/json' })
+    }
+    expect(given.has('content-type')).toBe(false)
   })
 
   it('passes RequestInit fields such as credentials through', async () => {
