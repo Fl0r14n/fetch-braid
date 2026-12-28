@@ -59,3 +59,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/dependency-review-action@v5
+      # GitHub reads package.json and the workflows but not bun.lock; this covers what the lockfile brings in.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun audit
